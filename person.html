@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Person - Movie Maestro </title>
+
+<style>
+  /* Internal CSS: consistent look with the rest of the app */
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,Poppins,sans-serif;background:radial-gradient(circle at top,#0d1b2a,#000814);color:#fff;min-height:100vh;display:flex;flex-direction:column;}
+  header{background:rgba(255,255,255,0.05);padding:12px 5%;display:flex;justify-content:space-between;align-items:center;}
+  header h1{color:#FFD700}
+  nav a{color:#fff;margin-left:12px;text-decoration:none}
+  .container{width:92%;max-width:1100px;margin:22px auto;flex:1}
+  .back{color:#cfcfcf;text-decoration:none;display:inline-block;margin-bottom:12px}
+
+  .person-top{display:grid;grid-template-columns:220px 1fr;gap:18px;background:rgba(255,255,255,0.03);padding:16px;border-radius:12px;align-items:start;}
+  .person-photo{width:100%;border-radius:10px;object-fit:cover;}
+  .person-info h2{color:#FFD700;margin-bottom:6px}
+  .meta{color:#cfcfcf;margin-top:6px;font-size:0.95rem}
+  .bio{color:#d6d6d6;margin-top:12px;line-height:1.5}
+
+  .section-title{margin-top:22px;margin-bottom:10px;font-size:1.05rem}
+  .row-scroll{display:flex;gap:14px;overflow-x:auto;padding:12px;border-radius:8px}
+  .credit-card{flex:0 0 150px;background:rgba(255,255,255,0.03);padding:8px;border-radius:8px;text-align:center;cursor:pointer;transition:transform .18s}
+  .credit-card:hover{transform:translateY(-6px);box-shadow:0 10px 30px rgba(0,0,0,0.55)}
+  .credit-card img{width:100%;height:200px;object-fit:cover;border-radius:8px}
+  .credit-title{margin-top:8px;font-weight:600;font-size:0.95rem}
+  .credit-sub{color:#cfcfcf;margin-top:4px;font-size:0.85rem}
+
+  .empty{padding:18px;background:rgba(255,255,255,0.02);border-radius:10px;color:#cfcfcf;text-align:center}
+
+  footer{margin-top:auto;background:rgba(255,255,255,0.03);padding:12px;text-align:center;color:#cfcfcf}
+  @media(max-width:820px){
+    .person-top{grid-template-columns:1fr}
+    .credit-card{flex:0 0 140px}
+    .credit-card img{height:160px}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🎬 Movie Maestro</h1>
+    <nav><a href="index.html">Home</a><a href="profile.html">Profile</a><a href="watchlist.html">Watchlist</a></nav>
+  </header>
+
+  <div class="container">
+    <a class="back" href="javascript:history.back()">← Back</a>
+
+    <div id="personBlock" class="person-top">
+      Loading person...
+    </div>
+
+    <div class="section-title">Filmography — As Cast</div>
+    <div id="castRow" class="row-scroll"></div>
+
+    <div class="section-title">Filmography — As Crew</div>
+    <div id="crewRow" class="row-scroll"></div>
+  </div>
+
+  <footer>&copy; 2025 Movie Maestro</footer>
+
+<script>
+const TMDB_KEY = "c298a1dd9f81ef8857b1aa880e0cca92";
+const personId = new URLSearchParams(window.location.search).get('personId');
+
+if(!personId){
+  document.getElementById('personBlock').innerText = 'No person selected.';
+} else {
+  loadPerson();
+}
+
+async function loadPerson(){
+  try {
+    // fetch person details and credits
+    const [pRes, creditsRes] = await Promise.all([
+      fetch(`https://api.themoviedb.org/3/person/${personId}?api_key=${TMDB_KEY}`),
+      fetch(`https://api.themoviedb.org/3/person/${personId}/movie_credits?api_key=${TMDB_KEY}`)
+    ]);
+    if(!pRes.ok) throw new Error('Failed to fetch person details: ' + pRes.status);
+    if(!creditsRes.ok) throw new Error('Failed to fetch credits: ' + creditsRes.status);
+
+    const person = await pRes.json();
+    const credits = await creditsRes.json();
+
+    renderPerson(person);
+    renderCredits(credits);
+  } catch (err) {
+    console.error(err);
+    document.getElementById('personBlock').innerText = 'Failed to load person. Check console.';
+  }
+}
+
+function renderPerson(person){
+  const photo = person.profile_path ? `https://image.tmdb.org/t/p/w300${person.profile_path}` : 'https://via.placeholder.com/300x450?text=No+Image';
+  const known = person.known_for_department ? person.known_for_department : '';
+  const born = person.birthday ? `Born: ${person.birthday}` : '';
+  const place = person.place_of_birth ? `Place: ${person.place_of_birth}` : '';
+
+  const block = document.getElementById('personBlock');
+  block.innerHTML = `
+    <img class="person-photo" src="${photo}" alt="${escapeHtml(person.name)}" onerror="this.src='https://via.placeholder.com/300x450?text=No+Image'">
+    <div class="person-info">
+      <h2>${escapeHtml(person.name)}</h2>
+      <div class="meta">${escapeHtml(known)} ${born ? '• ' + born : ''} ${place ? '• ' + place : ''}</div>
+      <div class="bio">${escapeHtml(person.biography || 'Biography not available.')}</div>
+    </div>
+  `;
+}
+
+// credits: render cast / crew separately
+function renderCredits(data){
+  const castRow = document.getElementById('castRow');
+  const crewRow = document.getElementById('crewRow');
+  castRow.innerHTML = '';
+  crewRow.innerHTML = '';
+
+  // Cast: sort by release date desc (most recent first)
+  const cast = (data.cast || []).filter(Boolean).sort((a,b)=>{
+    return (b.release_date || '').localeCompare(a.release_date || '');
+  });
+
+  if(cast.length === 0){
+    castRow.innerHTML = `<div class="empty">No acting credits found.</div>`;
+  } else {
+    cast.slice(0, 40).forEach(m => {
+      const card = document.createElement('div'); card.className = 'credit-card';
+      const poster = m.poster_path ? `https://image.tmdb.org/t/p/w300${m.poster_path}` : 'https://via.placeholder.com/300x450?text=No+Image';
+      card.innerHTML = `
+        <img src="${poster}" alt="${escapeHtml(m.title)}" onerror="this.src='https://via.placeholder.com/300x450?text=No+Image'">
+        <div class="credit-title">${escapeHtml(m.title)}</div>
+        <div class="credit-sub">${m.character ? escapeHtml(m.character) : (m.release_date? m.release_date.slice(0,4): '')}</div>
+      `;
+      card.onclick = ()=> location.href = `details.html?movieId=${m.id}`;
+      castRow.appendChild(card);
+    });
+  }
+
+  // Crew: group by job and show movies (sorted by release_date desc)
+  const crew = (data.crew || []).filter(Boolean).sort((a,b)=>{
+    return (b.release_date || '').localeCompare(a.release_date || '');
+  });
+
+  if(crew.length === 0){
+    crewRow.innerHTML = `<div class="empty">No crew credits found.</div>`;
+  } else {
+    crew.slice(0, 40).forEach(m => {
+      const card = document.createElement('div'); card.className = 'credit-card';
+      const poster = m.poster_path ? `https://image.tmdb.org/t/p/w300${m.poster_path}` : 'https://via.placeholder.com/300x450?text=No+Image';
+      card.innerHTML = `
+        <img src="${poster}" alt="${escapeHtml(m.title)}" onerror="this.src='https://via.placeholder.com/300x450?text=No+Image'">
+        <div class="credit-title">${escapeHtml(m.title)}</div>
+        <div class="credit-sub">${escapeHtml(m.job)} ${m.release_date? '• ' + m.release_date.slice(0,4): ''}</div>
+      `;
+      card.onclick = ()=> location.href = `details.html?movieId=${m.id}`;
+      crewRow.appendChild(card);
+    });
+  }
+}
+
+// small escape helper
+function escapeHtml(s) {
+  if(!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+</script>
+</body>
+</html>

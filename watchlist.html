@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>My Watchlist - Movie Maestro</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:Inter, Poppins, sans-serif;
+    background:radial-gradient(circle at top,#0d1b2a,#000814);
+    color:#fff;min-height:100vh;display:flex;flex-direction:column;
+  }
+  header{
+    background:rgba(255,255,255,0.05);
+    padding:12px 5%;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  header h1{color:#FFD700}
+  header nav a{color:#fff;margin-left:12px;text-decoration:none}
+  .container{width:92%;max-width:1200px;margin:28px auto;flex:1}
+  h2{margin-bottom:12px}
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+    gap:18px;
+  }
+  .card{
+    background:rgba(255,255,255,0.04);
+    border-radius:12px;
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+    transition:transform .2s, box-shadow .2s;
+  }
+  .card:hover{transform:translateY(-6px);box-shadow:0 12px 30px rgba(0,0,0,0.5)}
+  .poster{
+    width:100%;
+    height:240px;
+    object-fit:cover;
+    display:block;
+  }
+  .card-body{padding:10px;flex:1;display:flex;flex-direction:column;justify-content:space-between}
+  .title{font-size:0.98rem;margin-bottom:8px}
+  .card-actions{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .btn{
+    padding:8px 10px;border-radius:8px;border:none;cursor:pointer;background:#FFD700;color:#000;font-weight:600;
+  }
+  .btn.secondary{background:rgba(255,255,255,0.06);color:#fff;border:1px solid rgba(255,255,255,0.08)}
+  .empty{
+    text-align:center;color:#ccc;padding:36px;background:rgba(255,255,255,0.02);border-radius:10px
+  }
+  footer{margin-top:auto;background:rgba(255,255,255,0.03);padding:12px;text-align:center;color:#cfcfcf}
+  @media(max-width:480px){ .poster{height:180px} }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🎬 Movie Maestro</h1>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="profile.html" id="navProfile">Profile</a>
+    </nav>
+  </header>
+
+  <div class="container">
+    <h2>My Watchlist</h2>
+    <div id="watchGrid" class="grid"></div>
+  </div>
+
+  <footer>&copy; 2025 Movie Maestro</footer>
+
+<script>
+const TMDB_KEY = "c298a1dd9f81ef8857b1aa880e0cca92";
+let DB = null;
+const activeUser = localStorage.getItem('movieUser') || 'guest';
+
+document.getElementById('navProfile').textContent = activeUser;
+
+/* --- init DB from localStorage or db.json --- */
+async function initDB() {
+  const existing = localStorage.getItem('db');
+  if (existing) {
+    DB = JSON.parse(existing);
+    return;
+  }
+  try {
+    const res = await fetch('db.json');
+    if (res.ok) {
+      DB = await res.json();
+    } else {
+      DB = { users: [], watchlists: {}, ratings: {} };
+    }
+  } catch (e) {
+    DB = { users: [], watchlists: {}, ratings: {} };
+  }
+  localStorage.setItem('db', JSON.stringify(DB));
+}
+
+/* --- load watchlist movies for active user --- */
+async function loadWatchlist() {
+  await initDB();
+  const grid = document.getElementById('watchGrid');
+  grid.innerHTML = '';
+
+  const list = (DB.watchlists[activeUser] || []).map(String);
+
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty">
+      Your watchlist is empty.<br><br>
+      Add movies from the home page or search to save here.
+    </div>`;
+    return;
+  }
+
+  for (const id of list) {
+    try {
+      const res = await fetch(`https://api.themoviedb.org/3/movie/${id}?api_key=${TMDB_KEY}`);
+      if (!res.ok) throw new Error('Failed to fetch movie ' + id);
+      const movie = await res.json();
+
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      const posterUrl = movie.poster_path
+        ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
+        : 'https://via.placeholder.com/300x450?text=No+Image';
+
+      card.innerHTML = `
+        <img class="poster" src="${posterUrl}" alt="${escapeHtml(movie.title)}">
+        <div class="card-body">
+          <div>
+            <div class="title">${escapeHtml(movie.title)}</div>
+            <div style="color:#cfcfcf;font-size:0.9rem">
+              ${movie.release_date ? movie.release_date.slice(0,4) : ''} • TMDB ${movie.vote_average}
+            </div>
+          </div>
+          <div class="card-actions">
+            <button class="btn" data-id="${movie.id}" data-action="open">Open</button>
+            <button class="btn secondary" data-id="${movie.id}" data-action="remove">Remove</button>
+          </div>
+        </div>
+      `;
+
+      // open details
+      card.querySelector('[data-action="open"]').onclick = () => {
+        location.href = `details.html?movieId=${movie.id}`;
+      };
+      card.querySelector('.poster').onclick = () => {
+        location.href = `details.html?movieId=${movie.id}`;
+      };
+
+      // remove from watchlist
+      card.querySelector('[data-action="remove"]').onclick = (e) => {
+        e.stopPropagation();
+        removeFromWatchlist(String(movie.id));
+      };
+
+      grid.appendChild(card);
+    } catch (err) {
+      console.error('Error loading movie', id, err);
+    }
+  }
+}
+
+/* --- remove movie id from DB + refresh --- */
+function removeFromWatchlist(id) {
+  id = String(id);
+  if (!DB.watchlists[activeUser]) DB.watchlists[activeUser] = [];
+  DB.watchlists[activeUser] = DB.watchlists[activeUser].filter(x => x !== id);
+  localStorage.setItem('db', JSON.stringify(DB));
+  loadWatchlist();
+}
+
+/* helper */
+function escapeHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* start */
+loadWatchlist();
+</script>
+</body>
+</html>

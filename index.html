@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Movie Maestro - Home</title>
+
+<style>
+/* ===== GLOBAL STYLE ===== */
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:Poppins,Inter,sans-serif;
+  background:radial-gradient(circle at top,#0d1b2a 0%,#000814 90%);
+  color:#fff;min-height:100vh;
+  display:flex;flex-direction:column;
+}
+header{
+  background:rgba(255,255,255,0.05);
+  backdrop-filter:blur(8px);
+  padding:16px 5%;
+  display:flex;justify-content:space-between;align-items:center;
+  box-shadow:0 4px 20px rgba(0,0,0,0.4);
+}
+header h1{color:#FFD700;font-size:1.5rem}
+nav a{color:#fff;margin-left:20px;text-decoration:none;font-weight:500}
+nav a:hover{color:#FFD700}
+.container{width:90%;max-width:1200px;margin:30px auto}
+/* SEARCH */
+.search-box{text-align:center;margin-bottom:30px}
+.search-box input{
+  width:60%;max-width:500px;padding:12px 16px;
+  border-radius:30px;border:none;background:rgba(255,255,255,0.15);
+  color:#fff;font-size:1rem;outline:none;
+}
+.search-box input:focus{
+  background:rgba(255,255,255,0.25);box-shadow:0 0 10px #FFD700;
+}
+/* GRID */
+.section-title{margin-top:20px;margin-bottom:10px;font-size:1.2rem;color:#FFD700}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:20px;}
+#genreSelect {margin-top: 10px;padding: 10px;border-radius: 20px;border: none;background: rgba(255,255,255,0.15);color: white;outline: none;}
+#genreSelect option {color:black;}
+/* Movie Card */
+.movie-card{background:rgba(255,255,255,0.07);border-radius:12px;overflow:hidden;box-shadow:0 10px 20px rgba(0,0,0,0.5);transition:.3s;cursor:pointer;}
+.movie-card:hover{transform:translateY(-6px);box-shadow:0 20px 30px rgba(0,0,0,0.7)}
+.movie-card img{width:100%;height:260px;object-fit:cover}
+.movie-card h3{text-align:center;padding:10px;font-size:1rem}
+
+/* Person Card */
+.person-card{background:rgba(255,255,255,0.07);border-radius:12px;padding:10px;text-align:center;transition:.3s;cursor:pointer;}
+.person-card:hover{transform:translateY(-6px);box-shadow:0 20px 30px rgba(0,0,0,0.7)}
+.person-card img{width:100%;height:230px;object-fit:cover;border-radius:10px;}
+.person-card h4{margin-top:10px;font-size:1rem}
+.person-card small{color:#ccc}
+
+/* FOOTER */
+footer{margin-top:auto;background:rgba(255,255,255,0.04);padding:14px;text-align:center;color:#ccc;}
+</style>
+</head>
+
+<body>
+<header>
+  <h1>🎬 Movie Maestro</h1>
+  <nav>
+    <a href="profile.html" id="userBtn">Login</a>
+    <a href="watchlist.html">Watchlist</a>
+  </nav>
+</header>
+
+<div class="container">
+
+<div class="search-box">
+  <input id="searchInput" placeholder="Search movie or actor...">
+  
+  <select id="genreSelect">
+    <option value="">All Categories</option>
+  </select>
+</div>
+
+
+  <h2 class="section-title"></h2>
+  <div id="searchGrid" class="grid"></div>
+
+  <h2 class="section-title">📈 Trending Movies</h2>
+  <div id="movieGrid" class="grid"></div>
+
+</div>
+
+<footer>&copy; 2025 Movie Maestro</footer>
+
+<script>
+let DB = null;
+fetch("db.json")
+  .then(res => res.json())
+  .then(data => {
+    DB = data;
+    console.log("DB Loaded:", DB);
+    if (!localStorage.getItem("db")) {
+      localStorage.setItem("db", JSON.stringify(DB));
+    }
+  });
+
+const TMDB_KEY="c298a1dd9f81ef8857b1aa880e0cca92";
+
+// Show username
+const user=localStorage.getItem("movieUser");
+if(user){ document.getElementById("userBtn").textContent=user; }
+
+// Trending movies load
+async function loadTrending(){
+  const res=await fetch(`https://api.themoviedb.org/3/trending/movie/day?api_key=${TMDB_KEY}`);
+  const data=await res.json();
+  displayMovies(data.results, document.getElementById('movieGrid'));
+}
+loadTrending();
+
+// SEARCH (Movies + People)
+document.getElementById("searchInput").addEventListener("input", async e=>{
+  const q=e.target.value.trim();
+  const grid=document.getElementById("searchGrid");
+  grid.innerHTML="";
+
+  if(!q){ return; }
+
+  // Search movies & people at same time
+  const [movieRes, personRes] = await Promise.all([
+    fetch(`https://api.themoviedb.org/3/search/movie?api_key=${TMDB_KEY}&query=${encodeURIComponent(q)}`),
+    fetch(`https://api.themoviedb.org/3/search/person?api_key=${TMDB_KEY}&query=${encodeURIComponent(q)}`)
+  ]);
+
+  const movieData = await movieRes.json();
+  const personData = await personRes.json();
+
+  // Show movie results
+  if(movieData.results?.length){
+    movieData.results.slice(0,12).forEach(m=>{
+      const div=document.createElement('div');
+      div.className="movie-card";
+      div.innerHTML=`
+        <img src="https://image.tmdb.org/t/p/w500${m.poster_path}" onerror="this.src='https://via.placeholder.com/300?text=No+Image'">
+        <h3>${m.title}</h3>
+      `;
+      div.onclick=()=>location.href=`details.html?movieId=${m.id}`;
+      grid.appendChild(div);
+    });
+  }
+
+  // Show people results (actors, crew)
+  if(personData.results?.length){
+    personData.results.slice(0,12).forEach(p=>{
+      const photo=p.profile_path ? `https://image.tmdb.org/t/p/w500${p.profile_path}` : 'https://via.placeholder.com/300?text=No+Image';
+      const div=document.createElement('div');
+      div.className="person-card";
+      div.innerHTML=`
+        <img src="${photo}">
+        <h4>${p.name}</h4>
+        <small>${p.known_for_department || ""}</small>
+      `;
+      div.onclick=()=>location.href=`person.html?personId=${p.id}`;
+      grid.appendChild(div);
+    });
+  }
+
+  if(!movieData.results?.length && !personData.results?.length){
+    grid.innerHTML="<p>No results found.</p>";
+  }
+});
+
+// Display movies (for trending)
+function displayMovies(movies, grid){
+  grid.innerHTML="";
+  movies.slice(0,12).forEach(m=>{
+    const div=document.createElement('div');
+    div.className="movie-card";
+    div.innerHTML=`
+      <img src="https://image.tmdb.org/t/p/w500${m.poster_path}" onerror="this.src='https://via.placeholder.com/300?text=No+Image'">
+      <h3>${m.title}</h3>
+    `;
+    div.onclick=()=>location.href=`details.html?movieId=${m.id}`;
+    grid.appendChild(div);
+  });
+}
+async function loadGenres() {
+  const res = await fetch(`https://api.themoviedb.org/3/genre/movie/list?api_key=${TMDB_KEY}`);
+  const data = await res.json();
+
+  const genreSelect = document.getElementById("genreSelect");
+
+  data.genres.forEach(genre => {
+    const opt = document.createElement("option");
+    opt.value = genre.id;
+    opt.textContent = genre.name;
+    genreSelect.appendChild(opt);
+  });
+}
+loadGenres();
+document.getElementById("genreSelect").addEventListener("change", async function () {
+  const genreId = this.value;
+  if (!genreId) {
+    loadTrending();
+    return;
+  }
+  const res = await fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${TMDB_KEY}&with_genres=${genreId}`);
+  const data = await res.json();
+  displayMovies(data.results, document.getElementById("movieGrid"));
+});
+</script>
+</body>
+</html>

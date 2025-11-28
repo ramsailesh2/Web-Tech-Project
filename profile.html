@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Profile – Movie Maestro</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:Inter,system-ui,sans-serif;
+  background:radial-gradient(circle at top,#0d1b2a,#000814);
+  color:#fff;min-height:100vh;display:flex;flex-direction:column;
+}
+header{
+  background:rgba(255,255,255,.06);
+  padding:12px 5%;display:flex;justify-content:space-between;align-items:center;
+}
+header h1{color:#FFD700;margin:0}
+nav a{color:#fff;text-decoration:none;margin-left:14px;font-size:.95rem}
+.container{width:92%;max-width:820px;margin:36px auto}
+.card{
+  background:rgba(255,255,255,.05);
+  padding:22px;border-radius:16px;
+}
+.tabs{display:flex;gap:8px;margin:12px 0}
+.tab{
+  border:none;border-radius:10px;padding:8px 16px;
+  background:rgba(255,255,255,.15);color:#fff;cursor:pointer;font-size:.95rem;
+}
+.tab.active{background:#FFD700;color:#000;font-weight:600}
+.field{margin:8px 0}
+input{
+  width:100%;max-width:420px;padding:10px 12px;border-radius:8px;border:none;font-size:.95rem;
+}
+.row{display:flex;gap:8px;align-items:center}
+.row input{flex:1}
+.small-btn{
+  border:none;border-radius:8px;padding:7px 10px;
+  background:rgba(255,255,255,.18);color:#fff;font-size:.8rem;cursor:pointer;
+}
+.primary{
+  margin-top:10px;border:none;border-radius:10px;padding:9px 16px;
+  background:#FFD700;color:#000;font-weight:600;cursor:pointer;
+}
+.msg{margin-top:8px;font-size:.9rem;display:none}
+.msg.error{color:#ffb4b4}
+.msg.ok{color:#aef7a7}
+.small{margin-top:10px;font-size:.85rem;color:#cfcfcf}
+footer{
+  margin-top:auto;background:rgba(255,255,255,.04);
+  padding:10px;text-align:center;font-size:.85rem;color:#cfcfcf;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 Movie Maestro</h1>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="watchlist.html">Watchlist</a>
+  </nav>
+</header>
+
+<div class="container">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2>Account</h2>
+      <span id="activeUser" class="small"></span>
+    </div>
+
+    <!-- Tabs (hidden when logged in) -->
+    <div id="tabs" class="tabs">
+      <button id="tabCreate" class="tab active">Create</button>
+      <button id="tabLogin" class="tab">Login</button>
+    </div>
+
+    <!-- Create -->
+    <div id="viewCreate">
+      <div class="field"><input id="cName" placeholder="Username (unique)"></div>
+      <div class="field"><input id="cMail" placeholder="Email (optional)"></div>
+      <div class="field row">
+        <input id="cPass" type="password" placeholder="Password (min 4 chars)">
+        <button class="small-btn" type="button" onclick="togglePw('cPass',this)">Show</button>
+      </div>
+      <button class="primary" type="button" onclick="createAccount()">Create Account</button>
+      <div id="cMsg" class="msg"></div>
+      <div class="small">Accounts are stored locally for demo purposes. Passwords are hashed (SHA-256).</div>
+    </div>
+
+    <!-- Login -->
+    <div id="viewLogin" style="display:none">
+      <div class="field"><input id="lName" placeholder="Username"></div>
+      <div class="field row">
+        <input id="lPass" type="password" placeholder="Password">
+        <button class="small-btn" type="button" onclick="togglePw('lPass',this)">Show</button>
+      </div>
+      <button class="primary" type="button" onclick="login()">Login</button>
+      <div id="lMsg" class="msg"></div>
+      <div class="small">If you forget the password in this demo, create a new account.</div>
+    </div>
+
+    <!-- Profile -->
+    <div id="viewProfile" style="display:none;margin-top:14px">
+      <h3 id="pName"></h3>
+      <div id="pMail" class="small"></div>
+      <div style="margin-top:10px">
+        <button class="tab" type="button" onclick="logout()">Logout</button>
+        <button class="tab" type="button" onclick="location.href='index.html'" style="margin-left:8px">Home</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>&copy; 2025 Movie Maestro</footer>
+
+<script>
+// helpers
+const $ = id => document.getElementById(id);
+const setMsg = (el, text, ok=false) => {
+  el.textContent = text;
+  el.className = 'msg ' + (ok ? 'ok' : 'error');
+  el.style.display = text ? 'block' : 'none';
+};
+const hashPassword = async pwd => {
+  const data = new TextEncoder().encode(pwd);
+  const buf = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,'0')).join('');
+};
+const togglePw = (id, btn) => {
+  const inp = $(id);
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  btn.textContent = inp.type === 'password' ? 'Show' : 'Hide';
+};
+
+// tabs
+$('tabCreate').onclick = () => {
+  $('tabCreate').classList.add('active');
+  $('tabLogin').classList.remove('active');
+  $('viewCreate').style.display='block';
+  $('viewLogin').style.display='none';
+  setMsg($('cMsg'),''); setMsg($('lMsg'),'');
+};
+$('tabLogin').onclick = () => {
+  $('tabLogin').classList.add('active');
+  $('tabCreate').classList.remove('active');
+  $('viewLogin').style.display='block';
+  $('viewCreate').style.display='none';
+  setMsg($('cMsg'),''); setMsg($('lMsg'),'');
+};
+
+// create account
+async function createAccount(){
+  const name = $('cName').value.trim();
+  const mail = $('cMail').value.trim();
+  const pass = $('cPass').value;
+
+  if(!name) return setMsg($('cMsg'),'Enter a username');
+  if(name.includes(' ')) return setMsg($('cMsg'),'No spaces in username');
+  if(!pass || pass.length<4) return setMsg($('cMsg'),'Password too short');
+
+  const key = 'account_'+name;
+  if(localStorage.getItem(key)) return setMsg($('cMsg'),'Username already exists');
+
+  const hash = await hashPassword(pass);
+  localStorage.setItem(key, JSON.stringify({name, email:mail, passwordHash:hash}));
+  localStorage.setItem('movieUser', name);
+  setMsg($('cMsg'),'Account created & logged in', true);
+  showProfile();
+}
+
+// login
+async function login(){
+  const name = $('lName').value.trim();
+  const pass = $('lPass').value;
+  if(!name) return setMsg($('lMsg'),'Enter username');
+  if(!pass) return setMsg($('lMsg'),'Enter password');
+
+  const key = 'account_'+name;
+  const raw = localStorage.getItem(key);
+  if(!raw) return setMsg($('lMsg'),'Account not found');
+
+  const acc = JSON.parse(raw);
+  const hash = await hashPassword(pass);
+  if(hash !== acc.passwordHash) return setMsg($('lMsg'),'Wrong password');
+
+  localStorage.setItem('movieUser', name);
+  setMsg($('lMsg'),'Login successful', true);
+  showProfile();
+}
+
+// profile state
+function showProfile(){
+  const user = localStorage.getItem('movieUser');
+  $('activeUser').textContent = user ? 'Active: '+user : '';
+
+  if(!user){
+    $('tabs').style.display='flex';
+    $('viewCreate').style.display='block';
+    $('viewLogin').style.display='none';
+    $('viewProfile').style.display='none';
+    $('tabCreate').classList.add('active');
+    $('tabLogin').classList.remove('active');
+    return;
+  }
+
+  const acc = JSON.parse(localStorage.getItem('account_'+user) || '{}');
+  $('pName').textContent = acc.name || user;
+  $('pMail').textContent = acc.email ? 'Email: '+acc.email : '';
+  $('tabs').style.display='none';
+  $('viewCreate').style.display='none';
+  $('viewLogin').style.display='none';
+  $('viewProfile').style.display='block';
+}
+
+function logout(){
+  localStorage.removeItem('movieUser');
+  showProfile();
+}
+
+// init
+showProfile();
+</script>
+</body>
+</html>
